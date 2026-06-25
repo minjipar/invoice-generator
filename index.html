@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>견적서 생성기 — studiomeanz</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#1b1f24;
+    --ink-soft:#262b32;
+    --ink-line:#3a4047;
+    --ink-text:#cfd3d8;
+    --ink-text-dim:#888f97;
+    --paper:#ffffff;
+    --paper-line:#e2e2e2;
+    --paper-text:#171717;
+    --paper-text-dim:#6f6f6f;
+    --accent:#9a3f2c;
+    --radius:2px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;height:100%;}
+  body{
+    font-family:'Pretendard',-apple-system,sans-serif;
+    background:var(--ink);
+    color:var(--ink-text);
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{ font-family:'IBM Plex Mono',monospace; }
+  .app{ display:flex; height:100vh; overflow:hidden; }
+
+  /* ===== LEFT: FORM PANEL ===== */
+  .panel{ width:430px; min-width:380px; flex-shrink:0; background:var(--ink); display:flex; flex-direction:column; border-right:1px solid var(--ink-line); }
+  .panel-header{ padding:24px 28px 18px; border-bottom:1px solid var(--ink-line); flex-shrink:0; }
+  .panel-header .eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 6px; }
+  .panel-header h1{ font-size:20px; font-weight:700; margin:0; color:#fff; }
+  .panel-body{ flex:1; overflow-y:auto; padding:8px 28px 32px; }
+  .panel-body::-webkit-scrollbar{width:8px;}
+  .panel-body::-webkit-scrollbar-thumb{background:var(--ink-line);border-radius:4px;}
+
+  .section{ padding:20px 0; border-bottom:1px solid var(--ink-line); }
+  .section:last-child{border-bottom:none;}
+  .section-title{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:14px; }
+  .section-title h2{ font-size:13px; font-weight:600; letter-spacing:.02em; color:#fff; margin:0; }
+  .section-title .num{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-text-dim); }
+  .section-title .toggle{ font-size:11px; color:var(--ink-text-dim); cursor:pointer; text-decoration:underline; background:none;border:none; }
+  .section-title .toggle:hover{ color:#fff; }
+  .section-hint{ font-size:11px; color:var(--ink-text-dim); margin:-6px 0 14px; line-height:1.6; }
+
+  .field{margin-bottom:12px;}
+  .field label{ display:block; font-size:11px; color:var(--ink-text-dim); margin-bottom:5px; }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .row3{display:grid;grid-template-columns:1.6fr 0.7fr 1fr;gap:8px;}
+
+  input[type=text], input[type=number], input[type=date], textarea, select{
+    width:100%; background:var(--ink-soft); border:1px solid var(--ink-line); border-radius:var(--radius);
+    color:#fff; font-family:'Pretendard',sans-serif; font-size:13px; padding:9px 10px; outline:none; transition:border-color .15s;
+  }
+  input::placeholder, textarea::placeholder{color:#5b6168;}
+  input:focus, textarea:focus, select:focus{border-color:var(--accent);}
+  textarea{resize:vertical;min-height:54px;line-height:1.55;}
+  textarea.notice-area{min-height:240px; font-size:12px; line-height:1.7;}
+
+  input[type=color]{
+    -webkit-appearance:none; width:44px; height:34px; border:1px solid var(--ink-line);
+    border-radius:var(--radius); background:var(--ink-soft); padding:3px; cursor:pointer;
+  }
+  input[type=color]::-webkit-color-swatch-wrapper{padding:0;}
+  input[type=color]::-webkit-color-swatch{border:none;border-radius:1px;}
+  .color-row{display:flex; align-items:center; gap:10px;}
+  .color-presets{display:flex;gap:6px;}
+  .color-dot{width:22px;height:22px;border-radius:50%;border:1px solid var(--ink-line);cursor:pointer;}
+
+  .btn{
+    font-family:'Pretendard',sans-serif; font-size:12.5px; font-weight:600;
+    border:1px solid var(--ink-line); background:transparent; color:var(--ink-text);
+    padding:9px 14px; border-radius:var(--radius); cursor:pointer; transition:all .15s;
+  }
+  .btn:hover{border-color:var(--ink-text-dim);color:#fff;}
+  .btn-accent{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn-accent:hover{background:#82331f;border-color:#82331f;}
+  .btn-sm{padding:6px 10px;font-size:11.5px;}
+
+  .item-card{ background:var(--ink-soft); border:1px solid var(--ink-line); border-radius:var(--radius); padding:12px; margin-bottom:10px; }
+  .item-card-top{ display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; }
+  .item-card-top .idx{ font-family:'IBM Plex Mono',monospace; font-size:11px;color:var(--ink-text-dim); }
+  .remove-row{ background:none;border:none;color:var(--ink-text-dim); cursor:pointer;font-size:11px;text-decoration:underline; }
+  .remove-row:hover{color:var(--accent);}
+
+  .add-row-btn{
+    width:100%;border:1px dashed var(--ink-line);background:transparent; color:var(--ink-text-dim);
+    padding:10px;border-radius:var(--radius); cursor:pointer;font-size:12.5px; transition:all .15s;
+  }
+  .add-row-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  .save-row{display:flex;justify-content:space-between;align-items:center;margin-top:6px;}
+  .save-row .hint{font-size:11px;color:var(--accent);}
+  .btn-block{display:block;}
+
+  .quote-card{
+    background:var(--ink-soft); border:1px solid var(--ink-line); border-radius:var(--radius);
+    padding:11px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;
+  }
+  .quote-card .qinfo{ min-width:0; }
+  .quote-card .qname{ font-size:12.5px; font-weight:600; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .quote-card .qmeta{ font-size:10.5px; color:var(--ink-text-dim); margin-top:2px; font-family:'IBM Plex Mono',monospace; }
+  .quote-card .qactions{ display:flex; gap:8px; flex-shrink:0; }
+  .quote-card .qactions button{ background:none;border:none;color:var(--ink-text-dim); font-size:11px; text-decoration:underline; cursor:pointer; padding:0; }
+  .quote-card .qactions button:hover{color:#fff;}
+  .quote-card .qactions button.qdel:hover{color:var(--accent);}
+  .quote-empty{ font-size:11.5px; color:var(--ink-text-dim); padding:8px 0; }
+
+  .footer-actions{ padding:18px 28px 26px; border-top:1px solid var(--ink-line); flex-shrink:0; display:flex; gap:10px; }
+  .footer-actions .btn{flex:1;}
+
+  .toast{
+    position:fixed;left:28px;bottom:24px; background:#fff;color:var(--paper-text);
+    font-size:12.5px;font-weight:500; padding:10px 16px;border-radius:var(--radius);
+    box-shadow:0 8px 24px rgba(0,0,0,.3); opacity:0;transform:translateY(8px);
+    transition:all .25s;pointer-events:none; z-index:999;
+  }
+  .toast.show{opacity:1;transform:translateY(0);}
+
+  /* ===== RIGHT: PREVIEW ===== */
+  .preview-pane{ flex:1; overflow-y:auto; background:var(--ink); display:flex; flex-direction:column; align-items:center; padding:48px 0 80px; gap:28px; }
+  .page-label{ width:794px; display:flex; justify-content:space-between; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-text-dim); }
+  .a4-page{
+    width:794px; min-height:1123px; height:1123px; overflow:hidden;
+    background:var(--paper); color:var(--paper-text);
+    box-shadow:0 30px 60px -10px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.03);
+    padding:64px 56px; position:relative;
+  }
+
+  .doc-head{ display:flex; justify-content:space-between; align-items:flex-start; padding-bottom:18px; margin-bottom:30px; }
+  .issuer-block .studio-name{ font-size:14px; font-weight:700; margin:0 0 6px; }
+  .issuer-block .line{ font-size:11px; color:var(--paper-text-dim); line-height:1.65; }
+  .doc-title-block{ text-align:right; }
+  .doc-title-block .doc-type{ font-size:50px; font-weight:700; letter-spacing:-.01em; margin:0; line-height:1; }
+
+  .meta-row{ display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:26px; }
+  .proj-title{ font-size:30px; font-weight:700; margin-bottom:10px; line-height:1.25; }
+  .meta-sub{ display:flex; gap:14px; align-items:baseline; font-size:12.5px; color:var(--paper-text-dim); }
+  .meta-sub .date{ font-family:'IBM Plex Mono',monospace; }
+  .meta-sub b{ color:var(--paper-text); font-weight:700; }
+
+  .slim-head{ margin-bottom:18px; font-size:13px; font-weight:700; color:var(--paper-text-dim); padding-bottom:10px; border-bottom:1px solid var(--paper-line); }
+  .slim-head .cont{font-weight:400;}
+
+  table.items{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.items thead th{
+    font-size:10.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--paper-text-dim);
+    text-align:left; padding:0 0 9px; border-bottom:1px solid var(--paper-text); font-weight:600;
+  }
+  table.items thead th.num{text-align:right;}
+  table.items tbody td{ padding:15px 0; border-bottom:1px solid var(--paper-line); vertical-align:top; }
+  table.items tbody td.num{ text-align:right; font-family:'IBM Plex Mono',monospace; white-space:nowrap; }
+  table.items tbody .it-name{font-weight:700;margin-bottom:4px;}
+  table.items tbody .it-desc{font-size:11.5px;color:var(--paper-text-dim);line-height:1.6;white-space:pre-line;}
+
+  .page-footer-fixed{ position:absolute; left:56px; right:56px; bottom:64px; }
+  .totals{ margin-top:4px; margin-left:auto; width:280px; }
+  .totals .t-row{ display:flex;justify-content:space-between; padding:7px 0; font-size:12.5px; color:var(--paper-text-dim); }
+  .totals .t-row .v{font-family:'IBM Plex Mono',monospace;color:var(--paper-text);}
+  .totals .t-total{ display:flex;justify-content:space-between; padding:13px 0 0; margin-top:6px; border-top:1px solid var(--paper-text); font-size:14px;font-weight:700;color:var(--paper-text); }
+  .totals .t-total .v{ font-family:'IBM Plex Mono',monospace; font-size:16px; }
+  .pay-brief{ margin-top:24px; padding-top:16px; border-top:1px solid var(--paper-line); font-size:11.5px; color:var(--paper-text-dim); line-height:1.85; }
+  .pay-brief b{color:var(--paper-text);font-weight:600;}
+
+  /* ---- notice page ---- */
+  .p2-section{ margin-bottom:30px; }
+  .p2-head{ display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .p2-head .tag{ font-size:11px; font-weight:700; letter-spacing:.08em; color:#fff; background:var(--paper-text); padding:6px 8px; border-radius:2px; line-height:1; display:inline-flex; align-items:center; justify-content:center; }
+  .p2-head .ko{ font-size:15px; font-weight:700; }
+  .p2-head .rule{ flex:1; height:1px; background:var(--paper-line); }
+  .pay-grid{ font-size:12.5px; line-height:2; }
+  .pay-grid .row{ display:flex; gap:8px; }
+  .pay-grid .k{ color:var(--paper-text-dim); width:90px; flex-shrink:0; }
+  .pay-grid .v{ font-weight:600; }
+  .notice-section{ margin-bottom:18px; }
+  .notice-section .n-title{ font-size:13px; font-weight:700; margin-bottom:8px; }
+  .notice-section ul{ margin:0; padding:0; list-style:none; font-size:11.5px; color:var(--paper-text-dim); line-height:1.8; }
+  .notice-section ul li{ position:relative; padding-left:14px; margin-bottom:5px; }
+  .notice-section ul li::before{ content:'·'; position:absolute; left:0; }
+  .notice-section ul li b{ color:var(--paper-text); font-weight:600; }
+  .p2-footer{ position:absolute; bottom:64px; left:56px; right:56px; padding-top:16px; border-top:1px solid var(--paper-line); font-size:10.5px; color:#9c9c9c; display:flex; justify-content:space-between; }
+
+  #measureBox{ position:absolute; left:-9999px; top:0; width:682px; visibility:hidden; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ================= FORM PANEL ================= -->
+  <div class="panel">
+    <div class="panel-header">
+      <p class="eyebrow">Quote Builder</p>
+      <h1>견적서 생성기</h1>
+    </div>
+
+    <div class="panel-body" id="formBody">
+
+      <!-- 발행자 정보 -->
+      <div class="section">
+        <div class="section-title"><h2>발행자 정보</h2><span class="num">01</span></div>
+        <div class="field"><label>상호명</label><input type="text" id="i_studioName" value="스튜디오민즈(studiomeanz)"></div>
+        <div class="row2">
+          <div class="field"><label>대표자</label><input type="text" id="i_rep" value="박민지"></div>
+          <div class="field"><label>사업자등록번호</label><input type="text" id="i_bizNo" value="520-30-02019"></div>
+        </div>
+        <div class="field"><label>주소</label><input type="text" id="i_addr" value="서울 송파구 석촌호수로18길 8-46"></div>
+        <div class="row2">
+          <div class="field"><label>업태</label><input type="text" id="i_bType" value="전문, 과학 및 기술서비스업"></div>
+          <div class="field"><label>업종</label><input type="text" id="i_bKind" value="시각디자인업"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>이메일</label><input type="text" id="i_email" value="hi.this.is.min@gmail.com"></div>
+          <div class="field"><label>연락처</label><input type="text" id="i_phone" value="010-2515-0039"></div>
+        </div>
+      </div>
+
+      <!-- 결제 정보 -->
+      <div class="section">
+        <div class="section-title"><h2>결제 정보</h2><span class="num">02</span></div>
+        <div class="row2">
+          <div class="field"><label>은행명</label><input type="text" id="i_bank" value="국민은행"></div>
+          <div class="field"><label>예금주</label><input type="text" id="i_holder" value="박민지 (스튜디오민즈)"></div>
+        </div>
+        <div class="field"><label>계좌번호</label><input type="text" id="i_account" value="825337-04-010789"></div>
+      </div>
+
+      <!-- 견적 정보 -->
+      <div class="section">
+        <div class="section-title"><h2>견적 정보</h2><span class="num">03</span></div>
+        <div class="field"><label>프로젝트명 / 제목</label><input type="text" id="i_project" placeholder="OO 브랜드 리뉴얼 디자인"></div>
+        <div class="row2">
+          <div class="field"><label>수신 (클라이언트명)</label><input type="text" id="i_client" placeholder="OO 컴퍼니"></div>
+          <div class="field"><label>발행일</label><input type="date" id="i_date"></div>
+        </div>
+      </div>
+
+      <!-- 견적 항목 -->
+      <div class="section">
+        <div class="section-title"><h2>견적 항목</h2><span class="num">04</span></div>
+        <div id="itemsList"></div>
+        <button class="add-row-btn" id="btnAddItem">+ 항목 추가</button>
+      </div>
+
+      <!-- 합계 설정 -->
+      <div class="section">
+        <div class="section-title"><h2>합계 설정</h2><span class="num">05</span></div>
+        <div class="row2">
+          <div class="field"><label>할인 금액 (원)</label><input type="number" id="i_discount" value="0"></div>
+          <div class="field">
+            <label>부가세</label>
+            <select id="i_vatType">
+              <option value="10">10% 자동</option>
+              <option value="manual">직접 입력</option>
+              <option value="0">없음</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" id="vatManualField" style="display:none;">
+          <label>부가세 금액 (원)</label><input type="number" id="i_vatManual" value="0">
+        </div>
+      </div>
+
+      <!-- 안내사항 -->
+      <div class="section">
+        <div class="section-title"><h2>안내사항</h2><span class="num">06</span></div>
+        <p class="section-hint">제목 줄은 그냥 입력, 세부 항목은 줄 앞에 "- "를 붙여주세요. 빈 줄로 섹션을 구분합니다.</p>
+        <textarea class="notice-area" id="i_notice">1. 결제 및 정산 안내
+- 지불 조건 : 총 정산 금액 500만 원 이하일 경우 선금 100% / 500만 원 초과일 경우, 계약 시 선입금 50% / 최종 납품 완료 후 잔금 50%
+- 세금계산서 발행 : 세금계산서는 최종 납품 시 총액을 기준으로 1회 발행됩니다.
+- 견적 유효 기간 : 본 견적서에 적용된 할인 혜택은 발행일로부터 7일간 유효합니다.
+
+2. 작업 기간 및 수정 범위
+- 제작 기간 : 최종 확정된 기획서를 제공받은 날을 기준으로 영업일 기준 4주 이내에 첫 시안 또는 결과물을 제공하며, 보다 자세한 기간은 작업 내용에 따른 정확한 일정 산출 후 별도 안내될 예정입니다.
+- 견적 변동 안내 : 고객사에서 제공하는 레퍼런스, 작업 범위, 기술 구현 범위에 따라 최종 견적이 변동될 수 있습니다.
+- 프로젝트 변경 시 : 진행 중 기획, 범위, 요청 사항 등 세부 내용에 변경이 발생할 경우, 상호 협의를 통해 일정 및 비용이 조정될 수 있습니다.
+- 수정 범위 : 최종 납품 전, 결과물(영상 편집 1편 또는 디자인 시안) 기준 최대 3회까지의 부분 수정이 기본으로 제공됩니다. 사전에 협의되지 않은 재기획, 재시안, 재편집 요청 시에는 추가 비용이 발생할 수 있으며, 본 견적서에 명시된 범위 외의 추가 작업이 발생하게 될 경우 별도의 비용이 발생할 수 있습니다.
+
+5. 저작권 및 소유권 안내
+- 라이선스 준수 : 스튜디오민즈에서 작업하는 모든 디자인 소스는 다수의 정식 디자인 고급 소스 공급 업체들과 라이선스 계약을 체결하여 안전하게 사용하고 있습니다.
+- 원본 파일 비제공 : 프로젝트에 사용된 원본 작업 파일(영상 프로젝트 파일, 디자인 PSD 등)은 제공되지 않으며, 최종 납품 파일 및 정식 사용된 음원/이미지 소스만 전달됩니다.
+- 포트폴리오 활용 : 제작된 최종 납품물은 향후 스튜디오민즈의 포트폴리오로 활용될 수 있습니다. 이를 원치 않으실 경우 미리 말씀 부탁드리겠습니다.
+
+6. 취소 및 환불 규정
+- 프로젝트 취소 시 : 선입금 완료 이후 작업이 개시된 상황에서 프로젝트를 취소하실 경우, 진행 단계(공정률)에 따라 비용이 발생하며 해당 금액을 제외한 금액이 정산됩니다.</textarea>
+      </div>
+
+      <!-- 디자인 설정 -->
+      <div class="section">
+        <div class="section-title"><h2>디자인 설정</h2><span class="num">07</span></div>
+        <div class="field">
+          <label>견적서 배경색</label>
+          <div class="color-row">
+            <input type="color" id="i_bgColor" value="#ffffff">
+            <div class="color-presets">
+              <div class="color-dot" style="background:#ffffff;" data-color="#ffffff" title="화이트"></div>
+              <div class="color-dot" style="background:#fdfcfa;" data-color="#fdfcfa" title="페이퍼"></div>
+              <div class="color-dot" style="background:#f4f1ea;" data-color="#f4f1ea" title="크림"></div>
+              <div class="color-dot" style="background:#eef1ec;" data-color="#eef1ec" title="민트"></div>
+              <div class="color-dot" style="background:#1b1f24;" data-color="#1b1f24" title="다크"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="save-row">
+        <button class="btn btn-sm" id="btnSaveProfile">이 정보를 기본값으로 저장</button>
+        <span class="hint" id="saveHint"></span>
+      </div>
+
+      <!-- 최근 견적서 -->
+      <div class="section">
+        <div class="section-title"><h2>최근 견적서</h2><span class="num">08</span></div>
+        <p class="section-hint">현재 작성 중인 견적서를 저장해두고, 나중에 다시 불러올 수 있습니다.</p>
+        <button class="btn btn-block" id="btnSaveQuote" style="width:100%;margin-bottom:14px;">현재 견적서 저장</button>
+        <div id="quoteList"></div>
+      </div>
+
+    </div>
+
+    <div class="footer-actions">
+      <button class="btn" id="btnReset">항목 초기화</button>
+      <button class="btn btn-accent" id="btnDownload">PDF로 다운로드</button>
+    </div>
+  </div>
+
+  <!-- ================= PREVIEW (동적 A4 페이지) ================= -->
+  <div class="preview-pane" id="previewPane">
+    <div id="previewPages"></div>
+  </div>
+
+</div>
+
+<div id="measureBox"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const won = (n) => (Math.round(n)||0).toLocaleString('ko-KR');
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function todayStr(){
+  const d = new Date();
+  const pad = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+}
+function buildFileName(){
+  const dateVal = $('i_date').value ? new Date($('i_date').value + 'T00:00:00') : new Date();
+  const pad = n => String(n).padStart(2,'0');
+  const yymmdd = String(dateVal.getFullYear()).slice(2) + pad(dateVal.getMonth()+1) + pad(dateVal.getDate());
+  const project = ($('i_project').value || $('i_client').value || '견적서').trim().replace(/[\\/:*?"<>|]/g, '');
+  return `${yymmdd}_${project}.pdf`;
+}
+
+/* ---------- ITEM ROWS ---------- */
+function addItemRow(data){
+  data = data || {};
+  const wrap = document.createElement('div');
+  wrap.className = 'item-card';
+  wrap.innerHTML = `
+    <div class="item-card-top"><span class="idx">ITEM</span><button class="remove-row" type="button">삭제</button></div>
+    <div class="field"><input type="text" class="it-name" placeholder="항목명 (예: 브랜드 로고 디자인)" value="${data.name||''}"></div>
+    <div class="field"><textarea class="it-desc" rows="2" placeholder="항목 상세 설명 (선택)">${data.desc||''}</textarea></div>
+    <div class="row3">
+      <div></div>
+      <input type="number" class="it-qty" placeholder="수량" value="${data.qty!=null?data.qty:1}">
+      <input type="number" class="it-price" placeholder="단가" value="${data.price!=null?data.price:''}">
+    </div>
+  `;
+  $('itemsList').appendChild(wrap);
+  wrap.querySelector('.remove-row').addEventListener('click', () => { wrap.remove(); renderPreview(); });
+  wrap.querySelectorAll('input,textarea').forEach(el => el.addEventListener('input', renderPreview));
+}
+
+/* ---------- NOTICE PARSER ---------- */
+function parseNotice(text){
+  const lines = (text||'').split('\n');
+  const sections = [];
+  let cur = null;
+  lines.forEach(raw => {
+    const line = raw.trim();
+    if(!line){ return; }
+    if(line.startsWith('-') || line.startsWith('*')){
+      if(!cur){ cur = { title:'', items:[] }; sections.push(cur); }
+      cur.items.push(line.replace(/^[-*]\s*/, ''));
+    } else {
+      cur = { title: line, items: [] };
+      sections.push(cur);
+    }
+  });
+  return sections.filter(s => s.title || s.items.length);
+}
+function renderNoticeHtml(sections){
+  return sections.map(sec => `
+    <div class="notice-section">
+      ${sec.title ? `<div class="n-title">${escapeHtml(sec.title)}</div>` : ''}
+      <ul>${sec.items.map(it => {
+        const idx = it.indexOf(' : ');
+        if(idx > -1){
+          return `<li><b>${escapeHtml(it.slice(0,idx))}</b>${escapeHtml(it.slice(idx))}</li>`;
+        }
+        return `<li>${escapeHtml(it)}</li>`;
+      }).join('')}</ul>
+    </div>
+  `).join('');
+}
+
+/* ---------- MEASUREMENT HELPERS ---------- */
+function measureHeight(html){
+  const box = $('measureBox');
+  box.innerHTML = html;
+  const h = box.firstElementChild ? box.firstElementChild.offsetHeight : box.offsetHeight;
+  box.innerHTML = '';
+  return h;
+}
+function measureRowHeights(theadHtml, trsHtml){
+  const box = $('measureBox');
+  box.innerHTML = `<table class="items"><thead>${theadHtml}</thead><tbody>${trsHtml.join('')}</tbody></table>`;
+  const theadH = box.querySelector('thead').offsetHeight;
+  const rowEls = box.querySelectorAll('tbody tr');
+  const heights = Array.from(rowEls).map(el => el.offsetHeight);
+  box.innerHTML = '';
+  return { theadH, heights };
+}
+
+/* ---------- PAGINATION ---------- */
+function paginateRows(rowHeights, cap0, capN, footerReserve){
+  const n = rowHeights.length;
+  const pages = [];
+  if(n === 0){ return [{ start:0, end:0, isLast:true }]; }
+  let i = 0, first = true;
+  while(i < n){
+    const capThis = first ? cap0 : capN;
+    let sumRemain = 0;
+    for(let k=i;k<n;k++) sumRemain += rowHeights[k];
+    if(sumRemain <= capThis - footerReserve){
+      pages.push({ start:i, end:n, isLast:true });
+      i = n;
+    } else {
+      let acc = 0, j = i;
+      while(j < n && acc + rowHeights[j] <= capThis){ acc += rowHeights[j]; j++; }
+      if(j === i) j = i + 1;
+      pages.push({ start:i, end:j, isLast:false });
+      i = j;
+    }
+    first = false;
+  }
+  if(pages.length === 0 || !pages[pages.length-1].isLast){
+    pages.push({ start:n, end:n, isLast:true });
+  }
+  return pages;
+}
+
+/* ---------- MAIN RENDER ---------- */
+const PAGE_W = 794, PAGE_H = 1123, PAD_V = 64;
+const CONTENT_H = PAGE_H - PAD_V*2; // 995
+
+function renderPreview(){
+  // bg color
+  document.documentElement.style.setProperty('--paper', $('i_bgColor').value);
+
+  const studio = {
+    name: $('i_studioName').value || '스튜디오명',
+    rep: $('i_rep').value, bizNo: $('i_bizNo').value, addr: $('i_addr').value,
+    bType: $('i_bType').value, bKind: $('i_bKind').value, email: $('i_email').value, phone: $('i_phone').value
+  };
+  const payment = { bank: $('i_bank').value, holder: $('i_holder').value, account: $('i_account').value };
+  const project = $('i_project').value || '프로젝트명을 입력하세요';
+  const client = $('i_client').value || '클라이언트';
+  const date = $('i_date').value || '';
+
+  // items
+  const rowEls = document.querySelectorAll('#itemsList .item-card');
+  const items = Array.from(rowEls).map(row => {
+    const name = row.querySelector('.it-name').value || '항목명';
+    const desc = row.querySelector('.it-desc').value;
+    const qty = parseFloat(row.querySelector('.it-qty').value) || 0;
+    const price = parseFloat(row.querySelector('.it-price').value) || 0;
+    return { name, desc, qty, price, total: qty*price };
+  });
+  const subtotal = items.reduce((s,it) => s+it.total, 0);
+  const discount = parseFloat($('i_discount').value) || 0;
+  const vatType = $('i_vatType').value;
+  let vat = 0;
+  if(vatType === '10') vat = Math.round((subtotal - discount) * 0.1);
+  else if(vatType === 'manual') vat = parseFloat($('i_vatManual').value) || 0;
+  const grandTotal = subtotal - discount + vat;
+
+  const issuerLinesHtml = [
+    `대표자. ${escapeHtml(studio.rep)} / 사업자등록번호. ${escapeHtml(studio.bizNo)}`,
+    `주소지. ${escapeHtml(studio.addr)}`,
+    `업태. ${escapeHtml(studio.bType)} / 업종. ${escapeHtml(studio.bKind)}`,
+    `이메일. ${escapeHtml(studio.email)} / 연락처. ${escapeHtml(studio.phone)}`
+  ].join('<br>');
+
+  const fullHeaderHtml = `
+    <div class="doc-head">
+      <div class="issuer-block">
+        <p class="studio-name">${escapeHtml(studio.name)}</p>
+        <div class="line">${issuerLinesHtml}</div>
+      </div>
+      <div class="doc-title-block"><p class="doc-type">Invoice</p></div>
+    </div>
+    <div class="meta-row">
+      <div>
+        <div class="proj-title">${escapeHtml(project)}</div>
+        <div class="meta-sub"><span class="date mono">${escapeHtml(date)}</span><span><b>${escapeHtml(client)}</b> 귀하</span></div>
+      </div>
+    </div>
+  `;
+  const slimHeaderHtml = `
+    <div class="slim-head">${escapeHtml(project)} <span class="cont">— 계속</span></div>
+  `;
+  const theadHtml = `
+    <tr>
+      <th style="width:46%;">Item</th>
+      <th class="num" style="width:14%;">Quantity</th>
+      <th class="num" style="width:20%;">Unit Price</th>
+      <th class="num" style="width:20%;">Total(원)</th>
+    </tr>
+  `;
+  function rowHtml(it){
+    return `
+      <tr>
+        <td><div class="it-name">${escapeHtml(it.name)}</div>${it.desc?`<div class="it-desc">${escapeHtml(it.desc)}</div>`:''}</td>
+        <td class="num">${it.qty}</td>
+        <td class="num">${won(it.price)}</td>
+        <td class="num">${won(it.total)}</td>
+      </tr>`;
+  }
+  const allRowsHtml = items.map(rowHtml);
+
+  const footerInnerHtml = `
+    <div class="totals">
+      <div class="t-row"><span>합계액</span><span class="v">${won(subtotal)}</span></div>
+      <div class="t-row"><span>할인</span><span class="v">${discount ? '-'+won(discount) : won(0)}</span></div>
+      <div class="t-row"><span>부가세</span><span class="v">${won(vat)}</span></div>
+      <div class="t-total"><span>총액</span><span class="v">${won(grandTotal)} 원</span></div>
+    </div>
+    <div class="pay-brief">
+      입금계좌 : ${escapeHtml(payment.account)}<br>
+      ${escapeHtml(payment.bank)} ${escapeHtml(payment.holder)}<br>
+      ${escapeHtml(studio.email)}<br>
+      ${escapeHtml(studio.phone)}
+    </div>
+  `;
+
+  // ---- measure ----
+  const fullHeaderH = measureHeight(`<div style="width:682px;">${fullHeaderHtml}</div>`);
+  const slimHeaderH = measureHeight(`<div style="width:682px;">${slimHeaderHtml}</div>`);
+  const footerH = measureHeight(`<div style="width:682px;">${footerInnerHtml}</div>`);
+  const { theadH, heights: rowHeights } = measureRowHeights(theadHtml, allRowsHtml.length ? allRowsHtml : ['<tr><td style="padding:20px 0;color:#bbb;">왼쪽에서 견적 항목을 추가해주세요</td></tr>']);
+
+  const GAP = 14, FOOTER_GAP = 24;
+  const cap0 = CONTENT_H - fullHeaderH - theadH - GAP;
+  const capN = CONTENT_H - slimHeaderH - theadH - GAP;
+  const footerReserve = footerH + FOOTER_GAP;
+
+  const effectiveRowHeights = allRowsHtml.length ? rowHeights : [0];
+  const pages = paginateRows(effectiveRowHeights, cap0, capN, footerReserve);
+
+  // ---- build pages ----
+  const pagesHtml = pages.map((p, idx) => {
+    const header = idx === 0 ? fullHeaderHtml : slimHeaderHtml;
+    const rowsForPage = allRowsHtml.length ? allRowsHtml.slice(p.start, p.end).join('') : '<tr><td style="padding:20px 0;color:#bbb;">왼쪽에서 견적 항목을 추가해주세요</td></tr>';
+    const footer = p.isLast ? `<div class="page-footer-fixed">${footerInnerHtml}</div>` : '';
+    return `
+      <div class="a4-page" id="page_${idx}">
+        ${header}
+        <table class="items"><thead>${theadHtml}</thead><tbody>${rowsForPage}</tbody></table>
+        ${footer}
+      </div>
+    `;
+  });
+
+  // ---- notice page (always last) ----
+  const noticeSections = parseNotice($('i_notice').value);
+  const noticePageHtml = `
+    <div class="a4-page" id="page_notice">
+      <div class="p2-section">
+        <div class="p2-head"><span class="tag">PAYMENT</span><span class="ko">결제안내</span><span class="rule"></span></div>
+        <div class="pay-grid">
+          <div class="row"><span class="k">계좌번호</span><span class="v">${escapeHtml(payment.account)}</span></div>
+          <div class="row"><span class="k">은행 / 예금주</span><span class="v">${escapeHtml(payment.bank)} · ${escapeHtml(payment.holder)}</span></div>
+          <div class="row"><span class="k">이메일</span><span class="v">${escapeHtml(studio.email)}</span></div>
+          <div class="row"><span class="k">연락처</span><span class="v">${escapeHtml(studio.phone)}</span></div>
+        </div>
+      </div>
+      <div class="p2-section">
+        <div class="p2-head"><span class="tag">INFO</span><span class="ko">안내사항</span><span class="rule"></span></div>
+        <div>${renderNoticeHtml(noticeSections)}</div>
+      </div>
+      <div class="p2-footer">
+        <span>${escapeHtml(studio.name)}</span>
+        <span>입금계좌 : ${escapeHtml(payment.account)} · ${escapeHtml(payment.bank)} ${escapeHtml(payment.holder)}</span>
+      </div>
+    </div>
+  `;
+
+  const total = pages.length + 1;
+  let labelHtml = '';
+  pagesHtml.forEach((html, idx) => {
+    labelHtml += `<div class="page-label"><span>PAGE ${idx+1} / ${total} — INVOICE${pages.length>1?(idx===0?'':' (계속)'):''}</span><span>A4 · 210 × 297mm</span></div>${html}`;
+  });
+  labelHtml += `<div class="page-label"><span>PAGE ${total} / ${total} — PAYMENT / NOTICE</span><span>A4 · 210 × 297mm</span></div>${noticePageHtml}`;
+
+  $('previewPages').innerHTML = labelHtml;
+}
+
+/* ---------- EVENTS ---------- */
+document.querySelectorAll('.panel-body input, .panel-body textarea, .panel-body select').forEach(el=>{
+  el.addEventListener('input', renderPreview);
+});
+$('i_vatType').addEventListener('change', () => {
+  $('vatManualField').style.display = $('i_vatType').value === 'manual' ? 'block' : 'none';
+  renderPreview();
+});
+document.querySelectorAll('.color-dot').forEach(dot => {
+  dot.addEventListener('click', () => { $('i_bgColor').value = dot.dataset.color; renderPreview(); });
+});
+$('btnAddItem').addEventListener('click', () => { addItemRow(); renderPreview(); });
+$('btnReset').addEventListener('click', () => {
+  const b = $('btnReset');
+  if(b.dataset.confirm !== '1'){
+    b.dataset.confirm = '1';
+    const original = '항목 초기화';
+    b.textContent = '한번 더 누르면 초기화됩니다';
+    setTimeout(() => { b.dataset.confirm=''; b.textContent = original; }, 3000);
+    return;
+  }
+  b.dataset.confirm = '';
+  b.textContent = '항목 초기화';
+  $('itemsList').innerHTML = '';
+  addItemRow();
+  ['i_project','i_client'].forEach(id => $(id).value = '');
+  $('i_discount').value = 0;
+  $('i_date').value = todayStr();
+  renderPreview();
+});
+
+function showToast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ---------- PERSISTENCE ---------- */
+const PROFILE_FIELDS = ['i_studioName','i_rep','i_bizNo','i_addr','i_bType','i_bKind','i_email','i_phone','i_bank','i_holder','i_account','i_notice','i_bgColor'];
+async function saveProfile(){
+  const data = {};
+  PROFILE_FIELDS.forEach(id => data[id] = $(id).value);
+  try{
+    localStorage.setItem('studio_profile', JSON.stringify(data));
+    showToast('기본값으로 저장되었습니다');
+    $('saveHint').textContent = '저장됨 ✓';
+    setTimeout(()=> $('saveHint').textContent = '', 2000);
+  }catch(e){ showToast('저장에 실패했습니다'); }
+}
+async function loadProfile(){
+  try{
+    const raw = localStorage.getItem('studio_profile');
+    if(raw){
+      const data = JSON.parse(raw);
+      PROFILE_FIELDS.forEach(id => { if(data[id]!=null) $(id).value = data[id]; });
+    }
+  }catch(e){ /* 저장된 값 없음 */ }
+}
+$('btnSaveProfile').addEventListener('click', saveProfile);
+
+/* ---------- RECENT QUOTES ---------- */
+function collectQuoteData(){
+  const items = Array.from(document.querySelectorAll('#itemsList .item-card')).map(row => ({
+    name: row.querySelector('.it-name').value,
+    desc: row.querySelector('.it-desc').value,
+    qty: row.querySelector('.it-qty').value,
+    price: row.querySelector('.it-price').value
+  }));
+  const discount = parseFloat($('i_discount').value) || 0;
+  const vatType = $('i_vatType').value;
+  const vatManual = parseFloat($('i_vatManual').value) || 0;
+  const subtotal = items.reduce((s,it) => s + (parseFloat(it.qty)||0)*(parseFloat(it.price)||0), 0);
+  let vat = vatType === '10' ? Math.round((subtotal-discount)*0.1) : (vatType === 'manual' ? vatManual : 0);
+  const total = subtotal - discount + vat;
+  return {
+    project: $('i_project').value,
+    client: $('i_client').value,
+    date: $('i_date').value,
+    items, discount, vatType, vatManual, total
+  };
+}
+
+async function saveCurrentQuote(){
+  const data = collectQuoteData();
+  if(!data.project && !data.client){
+    showToast('프로젝트명 또는 클라이언트명을 먼저 입력해주세요');
+    return;
+  }
+  const id = 'quote:' + Date.now();
+  data.savedAt = Date.now();
+  try{
+    localStorage.setItem(id, JSON.stringify(data));
+    showToast('견적서가 저장되었습니다');
+    await loadQuoteList();
+  }catch(e){
+    showToast('견적서 저장에 실패했습니다');
+  }
+}
+
+async function loadQuoteList(){
+  const listEl = $('quoteList');
+  try{
+    const keys = Object.keys(localStorage).filter(k => k.startsWith('quote:'));
+    if(keys.length === 0){
+      listEl.innerHTML = `<div class="quote-empty">저장된 견적서가 없습니다.</div>`;
+      return;
+    }
+    const entries = [];
+    for(const k of keys){
+      try{
+        const raw = localStorage.getItem(k);
+        if(raw) entries.push({ key:k, data: JSON.parse(raw) });
+      }catch(e){ /* skip broken entry */ }
+    }
+    entries.sort((a,b) => (b.data.savedAt||0) - (a.data.savedAt||0));
+    listEl.innerHTML = entries.slice(0, 30).map(en => {
+      const d = en.data;
+      const name = d.project || d.client || '(제목 없음)';
+      const sub = [d.client, d.date, d.total!=null ? won(d.total)+'원' : null].filter(Boolean).join(' · ');
+      return `
+        <div class="quote-card" data-key="${en.key}">
+          <div class="qinfo">
+            <div class="qname">${escapeHtml(name)}</div>
+            <div class="qmeta">${escapeHtml(sub)}</div>
+          </div>
+          <div class="qactions">
+            <button class="qload">불러오기</button>
+            <button class="qdel">삭제</button>
+          </div>
+        </div>`;
+    }).join('');
+    listEl.querySelectorAll('.qload').forEach(btn => {
+      btn.addEventListener('click', (e) => loadQuoteByKey(e.target.closest('.quote-card').dataset.key));
+    });
+    listEl.querySelectorAll('.qdel').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const b = e.target;
+        const key = b.closest('.quote-card').dataset.key;
+        if(b.dataset.confirm === '1'){
+          deleteQuoteByKey(key);
+        } else {
+          b.dataset.confirm = '1';
+          b.textContent = '정말 삭제?';
+          setTimeout(() => { if(b.isConnected){ b.dataset.confirm=''; b.textContent='삭제'; } }, 3000);
+        }
+      });
+    });
+  }catch(e){
+    listEl.innerHTML = `<div class="quote-empty">목록을 불러오지 못했습니다.</div>`;
+  }
+}
+
+async function loadQuoteByKey(key){
+  try{
+    const raw = localStorage.getItem(key);
+    if(!raw) return;
+    const d = JSON.parse(raw);
+    $('i_project').value = d.project || '';
+    $('i_client').value = d.client || '';
+    $('i_date').value = d.date || todayStr();
+    $('i_discount').value = d.discount || 0;
+    $('i_vatType').value = d.vatType || '10';
+    $('i_vatManual').value = d.vatManual || 0;
+    $('vatManualField').style.display = $('i_vatType').value === 'manual' ? 'block' : 'none';
+    $('itemsList').innerHTML = '';
+    (d.items && d.items.length ? d.items : [{}]).forEach(it => addItemRow(it));
+    renderPreview();
+    showToast('견적서를 불러왔습니다');
+  }catch(e){
+    showToast('견적서를 불러오지 못했습니다');
+  }
+}
+
+async function deleteQuoteByKey(key){
+  try{
+    localStorage.removeItem(key);
+    showToast('삭제되었습니다');
+    await loadQuoteList();
+  }catch(e){
+    showToast('삭제에 실패했습니다');
+  }
+}
+
+$('btnSaveQuote').addEventListener('click', saveCurrentQuote);
+
+/* ---------- PDF EXPORT ---------- */
+async function pageToCanvas(node){
+  return html2canvas(node, { scale: 2, backgroundColor: getComputedStyle(node).backgroundColor || '#ffffff', useCORS: true });
+}
+$('btnDownload').addEventListener('click', async () => {
+  const btn = $('btnDownload');
+  const originalText = btn.textContent;
+  btn.textContent = '생성 중...';
+  btn.disabled = true;
+  try{
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF('p', 'mm', 'a4');
+    const pageWmm = 210, pageHmm = 297;
+    const pageNodes = Array.from(document.querySelectorAll('#previewPages .a4-page'));
+    for(let i = 0; i < pageNodes.length; i++){
+      const canvas = await pageToCanvas(pageNodes[i]);
+      if(i > 0) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pageWmm, pageHmm);
+    }
+
+    const blob = pdf.output('blob');
+    const blobUrl = URL.createObjectURL(blob);
+    const fname = buildFileName();
+
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+
+    showToast(`"${fname}" 다운로드를 시작합니다`);
+  }catch(e){
+    console.error(e);
+    showToast('PDF 생성 중 오류가 발생했습니다');
+  }finally{
+    btn.textContent = originalText;
+    btn.disabled = false;
+  }
+});
+
+/* ---------- INIT ---------- */
+(async function init(){
+  $('i_date').value = todayStr();
+  addItemRow({ name:'', qty:1, price:'' });
+  await loadProfile();
+  await loadQuoteList();
+  renderPreview();
+})();
+</script>
+</body>
+</html>
